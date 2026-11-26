@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="hangman/Exam4.Hangman.vcxproj" Id="300a09e3-846e-4915-9204-b3500186a105" />
+</Solution>
