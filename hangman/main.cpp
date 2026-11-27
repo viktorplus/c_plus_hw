@@ -1,21 +1,39 @@
 /*
-    Этап 6. Словарь из файла: класс WordList (WordList.h/.cpp) и случайный выбор слова.
-    Слово больше не записано в коде: программа читает words.txt из текущей папки и выбирает
-    случайное слово генератором mt19937. Партия переехала в функцию playGame.
-    Ошибка файла слов — исключение WordFileError, его ловит main: «Помилка: ...» и код возврата 1.
+    Этап 7. Шифрованный словарь: интерфейс ICipher, XOR-шифр XorCipher, запись и чтение
+    зашифрованного файла в WordList.
+    Игра теперь читает hangman_words.dat (зашифрованный список). Сам файл делает режим
+    --encrypt: Hangman.exe --encrypt words.txt hangman_words.dat
 */
 #define NOMINMAX
 #include <windows.h>
 #include <chrono>
+#include <filesystem>
 #include <iostream>
-#include <random>           // random_device, mt19937
+#include <random>
 #include <string>
 #include "Gallows.h"
 #include "GameStats.h"
 #include "HangmanGame.h"
 #include "WordList.h"
+#include "XorCipher.h"
 
 using namespace std;
+
+const string CipherKey = "Shybenytsia";                     // ключ XOR — один для игры и для режима --encrypt
+constexpr const char* WordsFile = "hangman_words.dat";      // зашифрованный словарь в текущей папке
+
+// Режим --encrypt: обычный список слов -> зашифрованный файл, затем проверочное чтение
+void encryptWords(const filesystem::path& plainFile, const filesystem::path& encryptedFile)
+{
+    XorCipher cipher(CipherKey);
+    WordList list = WordList::loadPlain(plainFile);
+    list.saveEncrypted(encryptedFile, cipher);   // XorCipher передаётся туда, где ждут const ICipher&
+
+    // Сразу проверяем, что записанный файл читается обратно
+    WordList check = WordList::loadEncrypted(encryptedFile, cipher);
+    cout << "Зашифровано слів: " << list.size() << " -> " << encryptedFile.filename().string()
+         << " (перевірка читання: прочитано слів " << check.size() << ")" << endl;
+}
 
 // Читает строку целиком и обрезает пробелы по краям. false — конец ввода (EOF)
 bool readLine(const string& prompt, string& line)
@@ -100,15 +118,23 @@ bool playGame(const string& word)
     return !inputEnded;
 }
 
-int main()
+int main(int argc, char* argv[])   // argc — число аргументов, argv[0] — путь к самой программе
 {
     SetConsoleOutputCP(65001);
     SetConsoleCP(65001);
 
     try
     {
-        WordList words = WordList::loadPlain("words.txt");   // относительный путь — от текущей рабочей папки
-        mt19937 rng(random_device{}());   // random_device даёт начальное значение, mt19937 — быстрые псевдослучайные числа
+        string mode = argc > 1 ? argv[1] : "";   // первый аргумент после имени exe (или пусто)
+        if (mode == "--encrypt" && argc == 4)
+        {
+            encryptWords(argv[2], argv[3]);       // char* неявно превращается в filesystem::path
+            return 0;
+        }
+
+        // Временный XorCipher живёт до конца этого выражения — loadEncrypted не сохраняет ссылку на шифр
+        WordList words = WordList::loadEncrypted(WordsFile, XorCipher(CipherKey));
+        mt19937 rng(random_device{}());
 
         cout << "======= Гра «Шибениця» =======" << endl;
         cout << "Слів у словнику: " << words.size() << endl;
@@ -116,7 +142,7 @@ int main()
     }
     catch (const exception& e)
     {
-        // нет файла слов или в нём ни одного подходящего слова: сообщаем и выходим с кодом 1
+        // нет файла слов, файл испорчен или зашифрован другим ключом: сообщаем и выходим с кодом 1
         cout << "Помилка: " << e.what() << endl;
         return 1;
     }

@@ -144,15 +144,24 @@
     <ClCompile Include="HangmanGame.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="WordList.cpp" />
+    <ClCompile Include="XorCipher.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GameStats.h" />
     <ClInclude Include="Gallows.h" />
     <ClInclude Include="HangmanGame.h" />
+    <ClInclude Include="ICipher.h" />
     <ClInclude Include="WordList.h" />
+    <ClInclude Include="XorCipher.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="words.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="hangman_words.dat">
+      <DeploymentContent>true</DeploymentContent>
+      <FileType>Document</FileType>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
