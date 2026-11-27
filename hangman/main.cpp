@@ -1,13 +1,13 @@
 /*
-    Этап 3. Классы в отдельных файлах.
-    GuessResult и HangmanGame переехали в HangmanGame.h (объявления) и HangmanGame.cpp (определения).
-    В main.cpp остались ввод и вывод. Поведение не изменилось: вывод совпадает с этапом 2 байт в байт.
+    Этап 4. Рисунок виселицы: класс Gallows (Gallows.h/.cpp).
+    Перед каждым ходом и после поражения печатается ASCII-рисунок: cout << Gallows(число ошибок).
 */
 #define NOMINMAX
 #include <windows.h>
 #include <iostream>
 #include <string>
-#include "HangmanGame.h"    // свой заголовок — в кавычках: ищется сначала рядом с main.cpp
+#include "Gallows.h"
+#include "HangmanGame.h"
 
 using namespace std;
 
@@ -53,7 +53,8 @@ int main()
     cout << endl << "Комп'ютер загадав слово з " << game.getWord().size() << " літер." << endl;
     while (!game.isOver())
     {
-        cout << endl << "Слово: " << spaced(game.getHidden()) << endl
+        cout << endl << Gallows(game.getMistakes())   // временный объект: живёт до конца выражения
+             << "Слово: " << spaced(game.getHidden()) << endl
              << "Помилок: " << game.getMistakes() << " з " << HangmanGame::MaxMistakes
              << " | Літери: " << spaced(game.getLetters()) << endl;
 
@@ -83,7 +84,7 @@ int main()
     }
     else if (game.isLost())
     {
-        cout << "Поразка! Шибениця збудована." << endl;
+        cout << Gallows(game.getMistakes()) << "Поразка! Шибениця збудована." << endl;   // фигура целиком
     }
     else
     {
