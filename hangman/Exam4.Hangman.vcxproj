@@ -141,6 +141,7 @@
   <ItemGroup>
     <ClCompile Include="GameStats.cpp" />
     <ClCompile Include="Gallows.cpp" />
+    <ClCompile Include="HangmanApp.cpp" />
     <ClCompile Include="HangmanGame.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="WordList.cpp" />
@@ -149,6 +150,7 @@
   <ItemGroup>
     <ClInclude Include="GameStats.h" />
     <ClInclude Include="Gallows.h" />
+    <ClInclude Include="HangmanApp.h" />
     <ClInclude Include="HangmanGame.h" />
     <ClInclude Include="ICipher.h" />
     <ClInclude Include="WordList.h" />
