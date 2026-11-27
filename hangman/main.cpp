@@ -1,12 +1,15 @@
 /*
-    Этап 4. Рисунок виселицы: класс Gallows (Gallows.h/.cpp).
-    Перед каждым ходом и после поражения печатается ASCII-рисунок: cout << Gallows(число ошибок).
+    Этап 5. Статистика партии: класс GameStats (GameStats.h/.cpp).
+    После партии печатается то, что требует условие экзамена: время, количество попыток,
+    искомое слово, буквы игрока. Время партии измеряем здесь, в main, и передаём в GameStats.
 */
 #define NOMINMAX
 #include <windows.h>
+#include <chrono>           // steady_clock, duration
 #include <iostream>
 #include <string>
 #include "Gallows.h"
+#include "GameStats.h"
 #include "HangmanGame.h"
 
 using namespace std;
@@ -49,6 +52,7 @@ int main()
     cout << "======= Гра «Шибениця» =======" << endl;
 
     HangmanGame game("apple");
+    auto start = chrono::steady_clock::now();    // момент начала партии; steady_clock не прыгает при смене системного времени
 
     cout << endl << "Комп'ютер загадав слово з " << game.getWord().size() << " літер." << endl;
     while (!game.isOver())
@@ -76,6 +80,7 @@ int main()
         case GuessResult::Invalid:  cout << "Введіть одну латинську літеру (a-z)." << endl; break;
         }
     }
+    chrono::duration<double> elapsed = chrono::steady_clock::now() - start;   // длительность партии в секундах
 
     cout << endl;
     if (game.isWon())
@@ -90,5 +95,6 @@ int main()
     {
         cout << "Введення закінчилося, гру перервано." << endl;
     }
+    cout << GameStats(game, elapsed.count());   // снимок итога партии; count() — число секунд
     return 0;
 }

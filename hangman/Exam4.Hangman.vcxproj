@@ -139,11 +139,13 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="GameStats.cpp" />
     <ClCompile Include="Gallows.cpp" />
     <ClCompile Include="HangmanGame.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="GameStats.h" />
     <ClInclude Include="Gallows.h" />
     <ClInclude Include="HangmanGame.h" />
   </ItemGroup>
