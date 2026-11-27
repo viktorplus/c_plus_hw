@@ -1,38 +1,3 @@
-/*
-  HangmanApp.cpp — меню, ход партии, поиск файла слов, режим шифрования.
-
-  Теория:
-  - #define NOMINMAX перед <windows.h>: заголовок Windows определяет макросы min и max, которые ломают
-    std::min/std::max и numeric_limits<...>::max(). NOMINMAX отключает эти макросы. <windows.h> нужен
-    ради GetModuleFileNameW и MAX_PATH, поэтому программа собирается только под Windows.
-  - Временный объект в списке инициализации: XorCipher(CipherKey) создаётся прямо в аргументе
-    loadEncrypted и привязывается к параметру const ICipher&. Временный объект живёт до конца полного
-    выражения — этого хватает, потому что WordList не сохраняет ссылку на шифр, а только пользуется ею.
-  - std::filesystem: exists(путь) — есть ли файл; parent_path() — папка; оператор / склеивает части
-    пути с правильным разделителем. GetModuleFileNameW возвращает полный путь к exe в «широких» символах
-    (wchar_t, UTF-16 — родная кодировка Windows API), его длина — возвращаемое значение.
-  - getline(cin, line) читает строку целиком и возвращает поток; в условии if поток превращается в bool:
-    false — конец ввода (Ctrl+Z в консоли или конец перенаправленного файла).
-  - Обрезка краёв find_first_not_of / find_last_not_of по набору " \t\r": '\r' в наборе — страховка:
-    cin в MSVC открыт в текстовом режиме, и CRT сам превращает \r\n в \n ещё до getline.
-  - std::chrono::steady_clock — монотонные часы: они не прыгают, если поменять системное время, поэтому
-    подходят для измерения длительности. Разность двух моментов, сохранённая в duration<double>,
-    — секунды с дробной частью; count() отдаёт само число.
-  - switch по enum class: case GuessResult::Hit и т.д.; break после каждой ветки, чтобы не «провалиться»
-    в следующую.
-  - static у spaced() — внутреннее связывание, функция видна только в этом файле.
-
-  Как это работает:
-  - run(): заголовок и число слов, затем цикл меню: 1 — playGame(), 2 — showRules(), 0 — «До побачення!»;
-    другой ввод — подсказка. Конец ввода в меню — тихий выход; конец ввода в партии — playGame вернёт
-    false, и run() тоже завершится.
-  - playGame(): новая HangmanGame со случайным словом, засекаем время; пока игра не окончена — рисуем
-    виселицу, слово с пробелами, ошибки и названные буквы, читаем букву, печатаем реакцию на guess().
-    Ввод длиннее одного байта («ab», кириллическая буква) отклоняется без попытки. После цикла — итог
-    (победа, поражение или «гру перервано») и GameStats.
-  - encryptWords(): words.txt -> WordList -> зашифрованный файл, затем сразу читает его обратно
-    и печатает, сколько слов записано и сколько прочитано.
-*/
 #define NOMINMAX
 #include <windows.h>
 #include "HangmanApp.h"
@@ -45,52 +10,47 @@
 
 using namespace std;
 
-// Слабое место: ключ шифра записан прямо в исходнике (и попадает в exe открытым текстом). Для учебного
-// XOR это осознанное решение (см. XorCipher.h), но любой, у кого есть программа, может расшифровать словарь.
 const string HangmanApp::CipherKey = "Shybenytsia";
 
 HangmanApp::HangmanApp(unsigned seed)
-    : words(WordList::loadEncrypted(locateWordsFile(), XorCipher(CipherKey))), rng(seed)   // временный XorCipher живёт до конца этого выражения
+    : words(WordList::loadEncrypted(locateWordsFile(), XorCipher(CipherKey))), rng(seed)
 {}
 
-// Сначала текущая папка (запуск из Visual Studio: рабочая папка = папка проекта),
-// затем папка exe (запуск x64\Debug\Exam4.Hangman.exe из любого места)
+// Поточна папка — запуск із Visual Studio; папка exe — запуск exe з будь-якого місця
 filesystem::path HangmanApp::locateWordsFile()
 {
-    if (filesystem::exists(WordsFile))   // относительный путь — относительно текущей рабочей папки
+    if (filesystem::exists(WordsFile))
     {
         return WordsFile;
     }
-    // Слабое место: буфер фиксированной длины MAX_PATH (260 символов). Если путь к exe длиннее,
-    // GetModuleFileNameW обрежет его, и файл рядом с exe не найдётся. Возврат 0 (ошибка вызова)
-    // тоже не проверяется — тогда путь будет пустым, а программа сообщит, что файла нет.
+    // TODO: шлях до exe довший за MAX_PATH обрізається, помилка GetModuleFileNameW не перевіряється
     wchar_t exePath[MAX_PATH];
-    DWORD length = GetModuleFileNameW(nullptr, exePath, MAX_PATH);   // nullptr — путь к exe текущего процесса
+    DWORD length = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
     filesystem::path besideExe = filesystem::path(wstring(exePath, length)).parent_path() / WordsFile;
     if (filesystem::exists(besideExe))
     {
         return besideExe;
     }
     throw WordFileError(string("Файл ") + WordsFile + " не знайдено ні в поточній папці, ні поруч з exe. "
-                        "Створіть його командою: Exam4.Hangman.exe --encrypt words.txt " + WordsFile);   // два литерала подряд склеиваются компилятором
+                        "Створіть його командою: Exam4.Hangman.exe --encrypt words.txt " + WordsFile);
 }
 
-// Читает строку целиком и обрезает пробелы по краям. false — конец ввода (EOF)
+// Читає рядок і обрізає пробіли по краях
 bool HangmanApp::readLine(const string& prompt, string& line)
 {
     cout << prompt;
     if (!getline(cin, line))
     {
-        cout << endl;   // перевод строки после подсказки, чтобы следующий вывод начался с новой строки
+        cout << endl;
         return false;
     }
     size_t first = line.find_first_not_of(" \t\r");
     size_t last = line.find_last_not_of(" \t\r");
-    line = first == string::npos ? "" : line.substr(first, last - first + 1);   // строка из одних пробелов -> пустая
+    line = first == string::npos ? "" : line.substr(first, last - first + 1);
     return true;
 }
 
-// Слово с пробелами между буквами, чтобы подчёркивания не сливались: "_a__" -> "_ a _ _"
+// "_a__" -> "_ a _ _"
 static string spaced(const string& text)
 {
     string result;
@@ -115,13 +75,13 @@ void HangmanApp::run()
         string choice;
         if (!readLine("Ваш вибір: ", choice))
         {
-            return;                              // EOF в меню — тихо завершаем
+            return;
         }
         if (choice == "1")
         {
             if (!playGame())
             {
-                return;                          // ввод закончился посреди партии — дальше читать нечего
+                return;
             }
         }
         else if (choice == "2")
@@ -142,8 +102,8 @@ void HangmanApp::run()
 
 bool HangmanApp::playGame()
 {
-    HangmanGame game(words.pickRandom(rng));     // rng продвигается: следующая партия получит другое случайное слово
-    auto start = chrono::steady_clock::now();    // steady_clock не прыгает, если поменяют системное время
+    HangmanGame game(words.pickRandom(rng));
+    auto start = chrono::steady_clock::now();
     bool inputEnded = false;
 
     cout << endl << "Комп'ютер загадав слово з " << game.getWord().size() << " літер." << endl;
@@ -158,9 +118,9 @@ bool HangmanApp::playGame()
         if (!readLine("Ваша літера: ", input))
         {
             inputEnded = true;
-            break;                               // выходим из цикла, но итог и статистику всё равно печатаем
+            break;                               // підсумок і статистику все одно друкуємо
         }
-        if (input.size() != 1)                   // кириллическая буква в UTF-8 — это 2 байта, сюда же и "ab"
+        if (input.size() != 1)                   // сюди ж потрапляє кирилиця: у UTF-8 це 2 байти
         {
             cout << "Введіть одну латинську літеру (a-z)." << endl;
             continue;
@@ -173,7 +133,7 @@ bool HangmanApp::playGame()
         case GuessResult::Invalid:  cout << "Введіть одну латинську літеру (a-z)." << endl; break;
         }
     }
-    chrono::duration<double> elapsed = chrono::steady_clock::now() - start;   // длительность партии в секундах
+    chrono::duration<double> elapsed = chrono::steady_clock::now() - start;
 
     cout << endl;
     if (game.isWon())
@@ -186,7 +146,7 @@ bool HangmanApp::playGame()
     }
     else
     {
-        cout << "Введення закінчилося, гру перервано." << endl;   // ни победы, ни поражения: вышли по EOF
+        cout << "Введення закінчилося, гру перервано." << endl;
     }
     cout << GameStats(game, elapsed.count());
     return !inputEnded;
@@ -209,7 +169,7 @@ void HangmanApp::encryptWords(const filesystem::path& plainFile, const filesyste
     WordList list = WordList::loadPlain(plainFile);
     list.saveEncrypted(encryptedFile, cipher);
 
-    // Сразу проверяем, что записанный файл читается обратно
+    // Перевіряємо, що записаний файл читається назад
     WordList check = WordList::loadEncrypted(encryptedFile, cipher);
     cout << "Зашифровано слів: " << list.size() << " -> " << encryptedFile.filename().string()
          << " (перевірка читання: прочитано слів " << check.size() << ")" << endl;
