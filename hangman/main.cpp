@@ -1,16 +1,19 @@
 /*
-    Этап 5. Статистика партии: класс GameStats (GameStats.h/.cpp).
-    После партии печатается то, что требует условие экзамена: время, количество попыток,
-    искомое слово, буквы игрока. Время партии измеряем здесь, в main, и передаём в GameStats.
+    Этап 6. Словарь из файла: класс WordList (WordList.h/.cpp) и случайный выбор слова.
+    Слово больше не записано в коде: программа читает words.txt из текущей папки и выбирает
+    случайное слово генератором mt19937. Партия переехала в функцию playGame.
+    Ошибка файла слов — исключение WordFileError, его ловит main: «Помилка: ...» и код возврата 1.
 */
 #define NOMINMAX
 #include <windows.h>
-#include <chrono>           // steady_clock, duration
+#include <chrono>
 #include <iostream>
+#include <random>           // random_device, mt19937
 #include <string>
 #include "Gallows.h"
 #include "GameStats.h"
 #include "HangmanGame.h"
+#include "WordList.h"
 
 using namespace std;
 
@@ -44,20 +47,17 @@ string spaced(const string& text)
     return result;
 }
 
-int main()
+// Одна партия с заданным словом. false — ввод закончился посреди игры
+bool playGame(const string& word)
 {
-    SetConsoleOutputCP(65001);
-    SetConsoleCP(65001);
-
-    cout << "======= Гра «Шибениця» =======" << endl;
-
-    HangmanGame game("apple");
-    auto start = chrono::steady_clock::now();    // момент начала партии; steady_clock не прыгает при смене системного времени
+    HangmanGame game(word);
+    auto start = chrono::steady_clock::now();
+    bool inputEnded = false;
 
     cout << endl << "Комп'ютер загадав слово з " << game.getWord().size() << " літер." << endl;
     while (!game.isOver())
     {
-        cout << endl << Gallows(game.getMistakes())   // временный объект: живёт до конца выражения
+        cout << endl << Gallows(game.getMistakes())
              << "Слово: " << spaced(game.getHidden()) << endl
              << "Помилок: " << game.getMistakes() << " з " << HangmanGame::MaxMistakes
              << " | Літери: " << spaced(game.getLetters()) << endl;
@@ -65,6 +65,7 @@ int main()
         string input;
         if (!readLine("Ваша літера: ", input))
         {
+            inputEnded = true;
             break;
         }
         if (input.size() != 1)
@@ -80,7 +81,7 @@ int main()
         case GuessResult::Invalid:  cout << "Введіть одну латинську літеру (a-z)." << endl; break;
         }
     }
-    chrono::duration<double> elapsed = chrono::steady_clock::now() - start;   // длительность партии в секундах
+    chrono::duration<double> elapsed = chrono::steady_clock::now() - start;
 
     cout << endl;
     if (game.isWon())
@@ -89,12 +90,35 @@ int main()
     }
     else if (game.isLost())
     {
-        cout << Gallows(game.getMistakes()) << "Поразка! Шибениця збудована." << endl;   // фигура целиком
+        cout << Gallows(game.getMistakes()) << "Поразка! Шибениця збудована." << endl;
     }
     else
     {
         cout << "Введення закінчилося, гру перервано." << endl;
     }
-    cout << GameStats(game, elapsed.count());   // снимок итога партии; count() — число секунд
+    cout << GameStats(game, elapsed.count());
+    return !inputEnded;
+}
+
+int main()
+{
+    SetConsoleOutputCP(65001);
+    SetConsoleCP(65001);
+
+    try
+    {
+        WordList words = WordList::loadPlain("words.txt");   // относительный путь — от текущей рабочей папки
+        mt19937 rng(random_device{}());   // random_device даёт начальное значение, mt19937 — быстрые псевдослучайные числа
+
+        cout << "======= Гра «Шибениця» =======" << endl;
+        cout << "Слів у словнику: " << words.size() << endl;
+        playGame(words.pickRandom(rng));
+    }
+    catch (const exception& e)
+    {
+        // нет файла слов или в нём ни одного подходящего слова: сообщаем и выходим с кодом 1
+        cout << "Помилка: " << e.what() << endl;
+        return 1;
+    }
     return 0;
 }

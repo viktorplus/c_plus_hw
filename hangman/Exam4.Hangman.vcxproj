@@ -143,11 +143,16 @@
     <ClCompile Include="Gallows.cpp" />
     <ClCompile Include="HangmanGame.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="WordList.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GameStats.h" />
     <ClInclude Include="Gallows.h" />
     <ClInclude Include="HangmanGame.h" />
+    <ClInclude Include="WordList.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="words.txt" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
